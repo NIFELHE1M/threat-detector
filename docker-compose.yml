@@ -1,0 +1,77 @@
+version: "3.8"
+
+networks:
+  hadoop:
+    driver: overlay 
+
+services:
+  hadoop-master:
+    image: liliasfaxi/hadoop-cluster:latest
+    hostname: hadoop-master
+    stdin_open: true
+    tty: true
+    networks:
+      - hadoop
+    ports:
+      - "9870:9870" 
+      - "8088:8088" 
+      - "7077:7077" 
+      - "16010:16010" 
+      - "5000:5000" 
+    deploy:
+      resources:
+        limits:
+          memory: 3g 
+      placement:
+        constraints:
+          - node.role == manager 
+      restart_policy:
+        condition: on-failure
+
+  hadoop-worker1:
+    image: liliasfaxi/hadoop-cluster:latest
+    hostname: hadoop-worker1
+    stdin_open: true
+    tty: true
+    networks:
+      - hadoop
+    ports:
+      - "8040:8042" 
+    depends_on:
+      - hadoop-master
+    deploy:
+      resources:
+        limits:
+          memory: 2g 
+      placement:
+        constraints:
+          - node.role == worker
+      restart_policy:
+        condition: on-failure
+
+  cassandra:
+    image: cassandra:4.1
+    hostname: cassandra
+    networks:
+      - hadoop
+    ports:
+      - "9042:9042" 
+    environment:
+      - CASSANDRA_CLUSTER_NAME=MyCluster
+      - MAX_HEAP_SIZE=1G
+      - HEAP_NEWSIZE=256M
+    healthcheck:
+      test: ["CMD", "cqlsh", "-e", "describe keyspaces"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+    deploy:
+      resources:
+        limits:
+          memory: 3g 
+      placement:
+        constraints:
+          - node.role == worker 
+      restart_policy:
+        condition: on-failure
